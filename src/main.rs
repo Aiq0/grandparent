@@ -25,6 +25,8 @@ fn main() {
         child::child_main(&cfg);
     }
 
+    let _ = unsafe { libc::setpgid(pid, pid) };
+
     let run_stats = process::parent_main(pid, &cfg, start).unwrap_or_else(|e| {
         eprintln!("Error: could not supervise child: {e}");
         exit(125);

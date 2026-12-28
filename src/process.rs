@@ -77,8 +77,8 @@ fn wait_with_deadline(
     }
 }
 
-fn kill_child(pid: libc::pid_t) -> io::Result<()> {
-    if unsafe { libc::kill(pid, libc::SIGKILL) } == 0 {
+fn kill_group(pgid: libc::pid_t) -> io::Result<()> {
+    if unsafe { libc::kill(-pgid, libc::SIGKILL) } == 0 {
         return Ok(());
     }
     Err(io::Error::last_os_error())
@@ -99,10 +99,12 @@ pub(crate) fn parent_main(pid: libc::pid_t, cfg: &Config, start: Instant) -> io:
     };
 
     let (status, usage) = match result {
-        Ok(Some(result)) => result,
+        Ok(Some(result)) => {
+            let _ = kill_group(pid);
+            result
+        }
         Ok(_) => {
-            // The child has not been reaped, so its PID cannot be reused here.
-            match kill_child(pid) {
+            match kill_group(pid) {
                 Ok(()) => sent_kill = true,
                 Err(err) if err.raw_os_error() == Some(libc::ESRCH) => (),
                 Err(err) => return Err(err),
@@ -110,7 +112,7 @@ pub(crate) fn parent_main(pid: libc::pid_t, cfg: &Config, start: Instant) -> io:
             wait_child(pid, 0)?.expect("blocking wait4 must reap a child")
         }
         Err(err) => {
-            if err.raw_os_error() != Some(libc::ECHILD) && kill_child(pid).is_ok() {
+            if err.raw_os_error() != Some(libc::ECHILD) && kill_group(pid).is_ok() {
                 let _ = wait_child(pid, 0);
             }
             return Err(err);

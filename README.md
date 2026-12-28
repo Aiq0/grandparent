@@ -56,8 +56,8 @@ environment variables.
 
 ### Syscalls
 
-The program cannot use `kill` syscall by default (to prevent it from sending `SIGSTOP` to grandparent) while `--seccomp-default` is not set.
-You can use these options to allow or deny certain syscalls.
+The program cannot use `kill` (and some other) syscalls by default (eg to prevent it from sending `SIGSTOP` to grandparent) while `--seccomp-default` is not set.
+You can use these options to allow or deny certain syscalls. But be careful when allowing syscalls, since it can be used to escape grandparent's restrictions.
 
 | Option                     | Description                             |
 |----------------------------|-----------------------------------------|

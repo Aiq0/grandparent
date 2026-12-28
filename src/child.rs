@@ -110,6 +110,11 @@ fn setup(cfg: &Config, p: &Prepared) -> Result<(), (&'static str, i32)> {
 pub(crate) fn child_main(cfg: &Config) -> ! {
     let errfd = unsafe { libc::fcntl(2, libc::F_DUPFD_CLOEXEC, 3) }.max(2);
 
+    if unsafe { libc::setpgid(0, 0) } != 0 {
+        report_error(errfd, "setpgid", last_errno());
+        unsafe { libc::_exit(125) };
+    }
+
     let p = prepare(cfg).unwrap_or_else(|e| {
         report_error(errfd, "setup", e);
         unsafe { libc::_exit(125) }

@@ -60,7 +60,9 @@ pub(crate) fn build_seccomp(cfg: &Config, pid: i32) -> Result<Option<Vec<libc::s
             // The child shares the wrapper's process group, so allow only its own PID.
             implicit(syscall, Rule { action: DENY, allowed_pid: Some(pid as u32) });
         }
-        for syscall in [Sysno::rt_sigqueueinfo, Sysno::rt_tgsigqueueinfo, Sysno::pidfd_send_signal] {
+        for syscall in
+            [Sysno::rt_sigqueueinfo, Sysno::rt_tgsigqueueinfo, Sysno::pidfd_send_signal, Sysno::setsid, Sysno::setpgid]
+        {
             implicit(syscall, Rule { action: DENY, allowed_pid: None });
         }
     }
