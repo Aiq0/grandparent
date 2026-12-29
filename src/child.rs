@@ -7,7 +7,8 @@ use std::os::unix::ffi::OsStrExt;
 
 use crate::cli::Config;
 use crate::landlock::build_landlock;
-use crate::limits::{apply_rlimits, drop_caps};
+use crate::limits::{self, CAP_SETGID, CAP_SETUID, apply_rlimits};
+use crate::privileges;
 use crate::seccomp::{build_seccomp, install_seccomp};
 use crate::sys::{check, cstring, last_errno};
 
@@ -81,9 +82,14 @@ fn apply_stdio(cfg: &Config, io: &[Option<c_int>; 3]) -> Result<(), i32> {
 }
 
 fn setup(cfg: &Config, p: &Prepared) -> Result<(), (&'static str, i32)> {
-    apply_rlimits(cfg).map_err(|e| ("setrlimit", e))?;
+    let target_uid = cfg.setuid.unwrap_or_else(|| unsafe { libc::geteuid() });
+    let nonroot_target = target_uid != 0;
+    let require_no_new_privs = p.landlock.is_some()
+        || cfg.drop_caps
+        || p.seccomp.is_some()
+        || (nonroot_target && (cfg.setuid.is_some() || limits::get_caps().map_err(|e| ("capabilities", e))?.any()));
 
-    if p.landlock.is_some() || cfg.drop_caps || p.seccomp.is_some() {
+    if require_no_new_privs {
         check(unsafe { libc::prctl(libc::PR_SET_NO_NEW_PRIVS, 1u64, 0u64, 0u64, 0u64) })
             .map_err(|e| ("no_new_privs", e))?;
     }
@@ -95,9 +101,21 @@ fn setup(cfg: &Config, p: &Prepared) -> Result<(), (&'static str, i32)> {
     }
 
     if cfg.drop_caps {
-        drop_caps().map_err(|e| ("drop_caps", e))?;
+        limits::drop_bounding_caps();
     }
 
+    if nonroot_target {
+        let keep = if cfg.setuid.is_some() { CAP_SETUID | CAP_SETGID } else { 0 };
+        limits::retain_caps(keep).map_err(|e| ("capabilities", e))?;
+    }
+
+    privileges::switch_identity(cfg)?;
+
+    if nonroot_target || cfg.drop_caps {
+        limits::clear_caps().map_err(|e| ("clear_caps", e))?;
+    }
+
+    apply_rlimits(cfg).map_err(|e| ("setrlimit", e))?;
     apply_stdio(cfg, &p.io).map_err(|e| ("stdio", e))?;
 
     if let Some(ins) = &p.seccomp {

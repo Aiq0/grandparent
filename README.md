@@ -54,6 +54,20 @@ environment variables.
 | `--env NAME VALUE` | Set an environment variable. |
 | `--empty-env`      | Do not inherit environment.  |
 
+### Program identity
+
+The program can run with credentials different from grandparent's. This isolates the child's files, signals, and other credentials from the trusted wrapper while the wrapper retains control of the child's process group.
+
+| Option                     | Description                                               |
+|----------------------------|-----------------------------------------------------------|
+| `--setuid UID`             | Run the program with this real, effective, and saved UID. |
+| `--setgid GID`             | Run the program with this real, effective, and saved GID. |
+| `--dangerously-allow-root` | Permit a child with UID 0 or GID 0.                       |
+
+`--setuid` and `--setgid` must be used together and also clear supplementary groups. A child with UID 0 or GID 0 is refused unless `--dangerously-allow-root` is given.
+
+Switching identity requires the wrapper to have effective and permitted `CAP_SETUID` and `CAP_SETGID`, plus `CAP_KILL` when the child's UID differs from the wrapper's UID so the wrapper can still kill the child's process group.
+
 ### Syscalls
 
 The program cannot use `kill` (and some other) syscalls by default (eg to prevent it from sending `SIGSTOP` to grandparent) while `--seccomp-default` is not set.

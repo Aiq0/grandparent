@@ -29,6 +29,9 @@ Options:
       --fs-readwrite PATH         Allow read/write under PATH.
       --env NAME VALUE            Set an environment variable.
       --empty-env                 Do not inherit grandparent's environment.
+      --setuid UID                Run the program with this UID.
+      --setgid GID                Run the program with this GID.
+      --dangerously-allow-root    Permit a child with UID 0 or GID 0.
       --drop-caps                 Drop the program's capabilities.
       --seccomp-default POLICY    Default syscall policy: allow, deny, kill, none.
       --seccomp-allow SYSCALL     Allow syscall.
@@ -65,6 +68,9 @@ pub(crate) struct Config {
     pub(crate) fs: Vec<(FsMode, OsString)>,
     pub(crate) env: Vec<(OsString, OsString)>,
     pub(crate) empty_env: bool,
+    pub(crate) setuid: Option<u32>,
+    pub(crate) setgid: Option<u32>,
+    pub(crate) allow_root: bool,
     pub(crate) drop_caps: bool,
     pub(crate) seccomp_default: Option<String>,
     pub(crate) seccomp_allow: Vec<syscalls::Sysno>,
@@ -74,7 +80,7 @@ pub(crate) struct Config {
     pub(crate) args: Vec<OsString>,
 }
 
-fn usage_error(msg: &str) -> ! {
+pub(crate) fn usage_error(msg: &str) -> ! {
     eprintln!("Usage: grandparent [OPTIONS] PROGRAM [ARGS]...\nTry 'grandparent --help' for help.\n\nError: {msg}");
 
     exit(2)
@@ -103,6 +109,13 @@ fn positive(raw: OsString, opt: &str) -> u64 {
 
 fn kilobytes(raw: OsString, opt: &str) -> u64 {
     positive(raw, opt).checked_mul(1000).unwrap_or_else(|| usage_error(&format!("Option '{opt}' value is too large.")))
+}
+
+fn id(raw: OsString, opt: &str) -> u32 {
+    match raw.to_str().and_then(|s| s.parse::<u32>().ok()) {
+        Some(value) if value != u32::MAX => value,
+        _ => usage_error(&format!("Option '{opt}' requires an integer between 0 and {}.", u32::MAX - 1)),
+    }
 }
 
 fn stack_limit(raw: OsString, opt: &str) -> StackLimit {
@@ -190,6 +203,9 @@ pub(crate) fn parse_args() -> Config {
             "fs-writeonly" => cfg.fs.push((FsMode::Wo, get(inline))),
             "fs-readwrite" => cfg.fs.push((FsMode::Rw, get(inline))),
             "env" => cfg.env.push((get(inline), get(None))),
+            "setuid" => cfg.setuid = Some(id(get(inline), &opt)),
+            "setgid" => cfg.setgid = Some(id(get(inline), &opt)),
+            "dangerously-allow-root" => cfg.allow_root = flag(name, inline),
             "seccomp-default" => {
                 let v = string(get(inline), &opt).to_ascii_lowercase();
                 if !matches!(v.as_str(), "allow" | "deny" | "kill" | "none") {
@@ -219,6 +235,10 @@ pub(crate) fn parse_args() -> Config {
 
     if i >= args.len() {
         usage_error("Missing argument 'PROGRAM'.");
+    }
+
+    if cfg.setuid.is_some() != cfg.setgid.is_some() {
+        usage_error("Options '--setuid' and '--setgid' must be used together.");
     }
 
     cfg.program = args[i].clone();
