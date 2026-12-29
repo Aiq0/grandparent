@@ -1,5 +1,8 @@
 # Grandparent
 
+> [!IMPORTANT]
+> **This project is in early development and is not yet stable.**
+
 Grandparent is a simple wrapper that allows you to run a program with limited resources and access.
 It is a rust rewrite of [parent](https://github.com/gardenerik/parent).
 
@@ -86,13 +89,3 @@ You can use these options to allow or deny certain syscalls. But be careful when
 |--------------------------|------------------------------------------|
 | `--drop-caps`            | Drop the program's capabilities.         |
 | `-s / --stats FILE`      | Save execution statistics to a file.     |
-
-## Releasing
-
-Version bumps are managed with [bumpver](https://github.com/mbarkhau/bumpver). From the `master`/`main` branch:
-
-```sh
-bumpver update --patch   # or --minor / --major
-```
-
-This updates `Cargo.toml` and `bumpver.toml`, syncs and commits `Cargo.lock`, creates a tag such as `v0.1.1`, and pushes the commit and tag. Pushing the tag triggers the `Release` GitHub Action, which builds a static `x86_64-unknown-linux-musl` binary and attaches it to a GitHub Release.
