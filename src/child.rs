@@ -23,7 +23,7 @@ struct Prepared {
 
 fn report_error(fd: i32, stage: &str, errno: i32) {
     let mut f = std::mem::ManuallyDrop::new(unsafe { File::from_raw_fd(fd) });
-    let _ = writeln!(f, "parent: {stage}: errno {errno}");
+    let _ = writeln!(f, "grandparent: {stage}: errno {errno}");
 }
 
 fn open_opt(path: &Option<OsString>, flags: c_int) -> Result<Option<c_int>, i32> {
