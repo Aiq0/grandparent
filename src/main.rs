@@ -36,7 +36,7 @@ fn main() {
         match e {
             privileges::ValidationError::Policy(msg) => cli::usage_error(&msg),
             privileges::ValidationError::Runtime(msg) => {
-                eprintln!("Error: {msg}");
+                eprintln!("grandparent: {msg}");
                 exit(125);
             }
         }
@@ -46,7 +46,7 @@ fn main() {
 
     let pid = unsafe { libc::fork() };
     if pid < 0 {
-        eprintln!("Error: fork failed: {}", std::io::Error::last_os_error());
+        eprintln!("grandparent: fork failed: {}", std::io::Error::last_os_error());
         exit(125);
     }
     if pid == 0 {
@@ -57,12 +57,12 @@ fn main() {
 
     if let Err(e) = privileges::trim_parent_caps(&cfg) {
         abort_child(pid);
-        eprintln!("Error: could not reduce parent capabilities: {}", io::Error::from_raw_os_error(e));
+        eprintln!("grandparent: could not reduce parent capabilities: {}", io::Error::from_raw_os_error(e));
         exit(125);
     }
 
     let run_stats = process::parent_main(pid, &cfg, start).unwrap_or_else(|e| {
-        eprintln!("Error: could not supervise child: {e}");
+        eprintln!("grandparent: could not supervise child: {e}");
         exit(125);
     });
 
@@ -80,7 +80,7 @@ fn main() {
         };
 
         if let Err(e) = result {
-            eprintln!("Error: could not write stats: {e}");
+            eprintln!("grandparent: could not write stats: {e}");
             exit(1);
         }
     }

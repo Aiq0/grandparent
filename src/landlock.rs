@@ -26,9 +26,13 @@ const LANDLOCK_RULE_PATH_BENEATH: u32 = 1;
 struct RuleAttr(u64, c_int);
 
 fn add_landlock_rule(fd: c_int, path: &OsStr, file: u64, dir: u64) -> Result<(), i32> {
-    let path = cstring(path.as_bytes())?;
-    let pfd = unsafe { libc::open(path.as_ptr(), libc::O_PATH | libc::O_CLOEXEC) };
-    check(pfd)?;
+    let cpath = cstring(path.as_bytes())?;
+    let pfd = unsafe { libc::open(cpath.as_ptr(), libc::O_PATH | libc::O_CLOEXEC) };
+    if let Err(errno) = check(pfd) {
+        let err = std::io::Error::from_raw_os_error(errno);
+        eprintln!("grandparent: landlock: '{}': {err}", path.to_string_lossy());
+        unsafe { libc::_exit(125) };
+    }
 
     let pfd = unsafe { OwnedFd::from_raw_fd(pfd) };
     let mut stat = std::mem::MaybeUninit::<libc::stat>::uninit();
